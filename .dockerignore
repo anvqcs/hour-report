@@ -1,0 +1,13 @@
+**/node_modules
+**/bin
+**/obj
+**/.vs
+**/*.user
+**/dist
+.git
+.github
+Data
+HourReport/HourReport.API/Data
+HourReport/HourReport.API/wwwroot
+HourReport/HourReport.API/pickup
+deploy

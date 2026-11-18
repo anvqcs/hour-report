@@ -6,6 +6,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <!-- Data/ là dữ liệu chạy thật (báo cáo, cài đặt mail, khóa mã hóa): không đưa vào bản publish. -->
+  <ItemGroup>
+    <Content Remove="Data\**" />
+    <None Remove="Data\**" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="MailKit" Version="4.18.2" />

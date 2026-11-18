@@ -1,5 +1,6 @@
-async function request(url, init) {
-  const res = await fetch(url, init);
+// Người dùng được nhận diện bằng cookie "hour-user" do server đặt khi lưu cài đặt (trình duyệt tự gửi kèm).
+async function request(url, init = {}) {
+  const res = await fetch(url, { ...init, credentials: "same-origin" });
   if (!res.ok) {
     let message = `Lỗi ${res.status}`;
     let details = [];
@@ -15,7 +16,7 @@ async function request(url, init) {
     err.details = details;
     throw err;
   }
-  return res.json();
+  return res.status === 204 ? null : res.json();
 }
 
 export const api = {
@@ -32,7 +33,8 @@ export const api = {
 
   send: (date, hour) => request(`/api/reports/${date}/send/${hour}`, { method: "POST" }),
 
-  sendAll: (date) => request(`/api/reports/${date}/send-all`, { method: "POST" }),
+  sendAll: (date, resend = false) =>
+    request(`/api/reports/${date}/send-all${resend ? "?resend=true" : ""}`, { method: "POST" }),
 
   importExcel: (file) => {
     const form = new FormData();
@@ -42,19 +44,13 @@ export const api = {
 
   excelUrl: (date, hour) => `/api/reports/${date}/excel/${hour}`,
 
+  deleteSettings: () => request("/api/settings", { method: "DELETE" }),
+
   settings: () => request("/api/settings"),
 
   saveSettings: (body) =>
-    request("/api/settings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    }),
+    request("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
 
   testSettings: (body) =>
-    request("/api/settings/test", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    }),
+    request("/api/settings/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
 };

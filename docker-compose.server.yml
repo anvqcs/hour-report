@@ -1,0 +1,16 @@
+# Dung tren server: chi chay image da "docker load", khong build tu source.
+# Chep file nay sang server, doi ten thanh docker-compose.yml, roi: docker compose up -d
+services:
+  hour-report:
+    image: hour-report:latest
+    container_name: hour-report
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - hour-report-data:/app/Data
+
+volumes:
+  hour-report-data:

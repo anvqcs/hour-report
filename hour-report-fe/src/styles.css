@@ -67,6 +67,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .who h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.01em; }
 .who p { margin: 4px 0 0; color: var(--muted); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.team-link { font-size: inherit; font-weight: 600; text-decoration: underline dotted; text-underline-offset: 3px; }
 .badge-test {
   font-size: 12px; padding: 2px 8px; border-radius: 4px;
   background: color-mix(in srgb, var(--wait) 15%, transparent); color: var(--wait);
@@ -213,7 +214,7 @@ textarea::placeholder { color: var(--idle); }
   margin-top: 14px; overflow-x: auto; background: var(--surface);
   border: 1px solid var(--rule); border-radius: 10px;
 }
-.sheet { width: 100%; min-width: 1240px; border-collapse: collapse; table-layout: fixed; font-size: 14px; }
+.sheet { width: 100%; min-width: 1110px; border-collapse: collapse; table-layout: fixed; font-size: 14px; }
 .sheet col.c-date { width: 104px; }
 .sheet td.ro { white-space: nowrap; }
 .sheet col.c-hour { width: 94px; }
@@ -221,7 +222,6 @@ textarea::placeholder { color: var(--idle); }
 .sheet col.c-done { width: 116px; }
 .sheet col.c-remark { width: 170px; }
 .sheet col.c-status { width: 160px; }
-.sheet col.c-actions { width: 128px; }
 
 .sheet th {
   position: sticky; top: 0; z-index: 1; text-align: left; font-size: 12px; font-weight: 600; color: var(--muted);
@@ -267,8 +267,6 @@ textarea::placeholder { color: var(--idle); }
 .sheet tr.tone-idle td:first-child { box-shadow: none; }
 .sheet tr.is-now td.ro { background: color-mix(in srgb, var(--primary) 9%, var(--surface)); color: var(--ink); }
 
-.sheet td.actions { padding: 5px 6px; white-space: nowrap; }
-.sheet td.actions .btn + .btn { margin-left: 4px; }
 
 /* Fill handle: ô vuông ở góc dưới phải ô đang chọn, kéo để chép sang dòng khác */
 .sheet tbody td { position: relative; }
@@ -293,6 +291,7 @@ body.is-filling, body.is-filling * { cursor: crosshair !important; user-select: 
 .dialog-head h2 { margin: 0; font-size: 20px; }
 .dialog fieldset { border: 0; padding: 0; margin: 16px 0 0; }
 .dialog legend { padding: 0; margin-bottom: 8px; font-weight: 600; font-size: 14px; }
+.grid-full { grid-column: 1 / -1; margin: 0 !important; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
 .dialog .field input, .dialog .field select, .dialog .field textarea {
   width: 100%; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface);

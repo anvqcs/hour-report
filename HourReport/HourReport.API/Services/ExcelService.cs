@@ -30,7 +30,7 @@ public sealed class ExcelService
     }
 
     public string FileName(DateOnly date, string reportTime) =>
-        $"Hour_Report_{_opt.Team}_{_settings.Employee}_{date:yyyyMMdd}_{reportTime}H.xlsx";
+        $"Hour_Report_{_settings.Team}_{_settings.Employee}_{date:yyyyMMdd}_{reportTime}H.xlsx";
 
     /// <summary>
     /// Các dòng có trong báo cáo của giờ <paramref name="reportTime"/>: báo cáo cộng dồn,

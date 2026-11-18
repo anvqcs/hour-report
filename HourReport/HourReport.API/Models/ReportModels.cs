@@ -19,6 +19,10 @@ public sealed class SlotStatus
     public DateTime? SentAt { get; set; }
     public DateTime? LastAttemptAt { get; set; }
     public string? LastError { get; set; }
+    /// <summary>Thư mục đã lưu bản sao mail (IMAP), vd "Sent".</summary>
+    public string? SentCopyFolder { get; set; }
+    /// <summary>Gửi được nhưng không lưu được bản sao vào thư mục đã gửi.</summary>
+    public string? SentCopyError { get; set; }
 }
 
 /// <summary>Toàn bộ dữ liệu báo cáo của 1 ngày — lưu thành 1 file JSON.</summary>

@@ -11,11 +11,13 @@ public sealed class ReportSendService
     private readonly ExcelService _excel;
     private readonly MailService _mail;
     private readonly ReportClock _clock;
+    private readonly SettingsStore _settings;
     private readonly SemaphoreSlim _sendLock = new(1, 1);
 
     public ReportSendService(IOptions<HourReportOptions> options, ReportStore store, ExcelService excel,
-        MailService mail, ReportClock clock)
+        MailService mail, ReportClock clock, SettingsStore settings)
     {
+        _settings = settings;
         _opt = options.Value;
         _store = store;
         _excel = excel;
@@ -29,6 +31,7 @@ public sealed class ReportSendService
     {
         if (!IsValidSlot(reportTime))
             throw new ArgumentException($"Giờ báo cáo '{reportTime}' không hợp lệ.");
+        if (SettingsStore.SafeFolderName(_settings.Employee) == null) throw new NotConfiguredException();
 
         // Không cho 2 lần gửi chạy song song (vd bấm Gửi 2 lần liên tiếp).
         await _sendLock.WaitAsync(ct);
@@ -39,10 +42,11 @@ public sealed class ReportSendService
             if (!row.HasContent)
                 throw new InvalidOperationException($"Giờ {reportTime} chưa có Job Content.");
 
+            SendOutcome outcome;
             try
             {
                 var bytes = _excel.Build(report, reportTime);
-                await _mail.SendReportAsync(date, reportTime, _excel.FileName(date, reportTime), bytes, ct);
+                outcome = await _mail.SendReportAsync(date, reportTime, _excel.FileName(date, reportTime), bytes, ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -59,6 +63,8 @@ public sealed class ReportSendService
                 s.LastAttemptAt = _clock.Now;
                 s.SentAt = _clock.Now;
                 s.LastError = null;
+                s.SentCopyFolder = outcome.SentFolder;
+                s.SentCopyError = outcome.SentCopyError;
             }), ct);
         }
         finally { _sendLock.Release(); }
@@ -68,13 +74,15 @@ public sealed class ReportSendService
     /// Gửi lần lượt (09 → 17) mọi giờ chưa gửi và đã có Job Content của 1 ngày; mỗi giờ 1 mail
     /// kèm file cộng dồn như khi bấm Gửi từng dòng. Dừng ở lỗi đầu tiên để không gửi sai thứ tự.
     /// </summary>
-    public async Task<SendAllResult> SendAllAsync(DateOnly date, CancellationToken ct)
+    /// <param name="resend">true = gửi lại cả các giờ đã gửi (vd đổi người nhận, gửi nhầm).</param>
+    public async Task<SendAllResult> SendAllAsync(DateOnly date, bool resend, CancellationToken ct)
     {
+        if (SettingsStore.SafeFolderName(_settings.Employee) == null) throw new NotConfiguredException();
         var result = new SendAllResult();
         var start = await _store.GetAsync(date, ct);
         foreach (var row in start.Rows.ToList())
         {
-            if (start.Status.TryGetValue(row.ReportTime, out var st) && st.SentAt != null)
+            if (!resend && start.Status.TryGetValue(row.ReportTime, out var st) && st.SentAt != null)
             {
                 result.Skipped.Add(new SlotMessage(row.ReportTime, "đã gửi trước đó"));
                 continue;

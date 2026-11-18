@@ -26,7 +26,27 @@ public sealed class SettingsController : ControllerBase
     {
         var errors = SettingsStore.Validate(req);
         if (errors.Count > 0) return BadRequest(new { message = "Cài đặt chưa hợp lệ.", errors });
-        return Ok(_settings.Save(req));
+        var (view, error) = _settings.Save(req);
+        if (error != null) return Conflict(new { message = error });
+        // Trình duyệt này từ nay là người dùng vừa lưu (đổi tên → cookie đổi theo).
+        Response.Cookies.Append(SettingsStore.CookieName, view!.Employee, new CookieOptions
+        {
+            HttpOnly = true,
+            SameSite = SameSiteMode.Lax,
+            Secure = Request.IsHttps,
+            IsEssential = true,
+            Expires = DateTimeOffset.UtcNow.AddYears(5),
+        });
+        return Ok(view);
+    }
+
+    /// <summary>Xóa cài đặt của người dùng đang chọn (báo cáo đã lưu vẫn giữ trong Data/reports).</summary>
+    [HttpDelete]
+    public IActionResult Delete()
+    {
+        if (!_settings.DeleteCurrent()) return BadRequest(new { message = "Chưa cài đặt người dùng." });
+        Response.Cookies.Delete(SettingsStore.CookieName);
+        return NoContent();
     }
 
     /// <summary>Thử kết nối + đăng nhập SMTP bằng giá trị đang nhập trên form (chưa cần lưu).</summary>
@@ -35,8 +55,8 @@ public sealed class SettingsController : ControllerBase
     {
         try
         {
-            await _mail.TestConnectionAsync(_settings.FromRequest(req), ct);
-            return Ok(new { message = $"Đăng nhập {req.Host}:{req.Port} thành công." });
+            var message = await _mail.TestConnectionAsync(_settings.FromRequest(req), ct);
+            return Ok(new { message });
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {

@@ -11,7 +11,10 @@ export const dueOf = (date, reportTime) => new Date(`${date}T${reportTime}:00:00
 /** Trạng thái hiển thị của 1 khung giờ: { tone, text }. Báo cáo chỉ gửi tay. */
 export function slotView(report, row, now) {
   const st = report.status[row.reportTime];
-  if (st?.sentAt) return { tone: "sent", text: `Đã gửi lúc ${hm(st.sentAt)}` };
+  if (st?.sentAt)
+    return st.sentCopyError
+      ? { tone: "sent", text: `Đã gửi lúc ${hm(st.sentAt)}, chưa lưu vào Sent: ${st.sentCopyError}` }
+      : { tone: "sent", text: `Đã gửi lúc ${hm(st.sentAt)}` };
   if (st?.lastError) return { tone: "error", text: `Gửi lỗi: ${st.lastError}` };
 
   const due = dueOf(report.date, row.reportTime);

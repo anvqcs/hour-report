@@ -26,6 +26,7 @@ var dp = builder.Services.AddDataProtection()
     .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataRoot, "keys")));
 if (OperatingSystem.IsWindows()) dp.ProtectKeysWithDpapi();
 
+builder.Services.AddHttpContextAccessor(); // SettingsStore đọc người dùng hiện tại từ cookie
 builder.Services.AddSingleton<ReportClock>();
 builder.Services.AddSingleton<SettingsStore>();
 builder.Services.AddSingleton<ReportStore>();
@@ -45,7 +46,9 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+// Trong Docker chỉ chạy HTTP (cổng 8080); HTTPS nếu cần thì đặt reverse proxy phía trước.
+if (!string.Equals(Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER"), "true", StringComparison.OrdinalIgnoreCase))
+    app.UseHttpsRedirection();
 // Phục vụ frontend đã build (vite build → wwwroot).
 app.UseDefaultFiles();
 app.UseStaticFiles();

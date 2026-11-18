@@ -429,3 +429,6 @@ FodyWeavers.xsd
 
 # Hour Report: dữ liệu runtime (báo cáo, cài đặt mail, khóa mã hóa mật khẩu)
 HourReport/HourReport.API/Data/
+
+# Goi deploy (image tar)
+deploy/out/

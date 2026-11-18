@@ -38,6 +38,7 @@ export default function App() {
   const [toast, setToast] = useState(null);
   const [view, setView] = useState(readView); // "sheet" | "timeline"
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsNew, setSettingsNew] = useState(false); // hộp cài đặt đang tạo người dùng mới
   const fileInput = useRef(null);
   const saveRef = useRef(null);
   const dirtyRef = useRef(dirty);
@@ -57,7 +58,11 @@ export default function App() {
     loadConfig()
       .then((cfg) => {
         setDate(cfg.now.slice(0, 10));
-        if (!cfg.mailConfigured) setSettingsOpen(true); // lần đầu chạy: mở cài đặt mail
+        // Người dùng theo cookie: chưa có (lần đầu, đổi máy, xóa cookie) → cài đặt người gửi.
+        if (!cfg.employee || !cfg.mailConfigured) {
+          setSettingsNew(!cfg.employee);
+          setSettingsOpen(true);
+        }
       })
       .catch((e) => setToast({ kind: "error", text: `Không kết nối được máy chủ: ${e.message}` }));
   }, [loadConfig]);
@@ -152,10 +157,27 @@ export default function App() {
     }
   };
 
+  /** Mở cài đặt mail: chưa chọn người dùng thì mở ở chế độ tạo người dùng mới. */
+  const openSettings = (asNew = !config?.employee) => {
+    setSettingsNew(asNew);
+    setSettingsOpen(true);
+  };
+
   const onSettingsSaved = async (saved) => {
     setSettingsOpen(false);
+    const before = config?.employee;
+    await loadConfig().catch(() => undefined); // server đã đặt cookie người dùng
+    // Đổi người dùng → báo cáo nằm ở thư mục khác: tải lại (giữ nguyên nếu đang có nội dung chưa lưu).
+    if (saved.employee !== before && !dirtyRef.current) loadReport(date).catch(() => undefined);
+    setToast({ kind: "ok", text: `Đã lưu cài đặt mail của ${saved.employee}. Gửi tới ${saved.to.join(", ")}.` });
+  };
+
+  const onUserDeleted = async (name) => {
+    setSettingsOpen(false);
     await loadConfig().catch(() => undefined);
-    setToast({ kind: "ok", text: `Đã lưu cài đặt mail. Gửi tới ${saved.to.join(", ")}.` });
+    await loadReport(date).catch(() => undefined);
+    setSettingsNew(true); // cookie đã xóa → lần mở cài đặt tới là cài đặt lại
+    setToast({ kind: "ok", text: `Đã xóa người dùng ${name}. Báo cáo đã lưu vẫn còn trong thư mục của người đó.` });
   };
 
   const copyPrev = (index) => {
@@ -166,6 +188,12 @@ export default function App() {
 
   const save = async () => {
     if (!report) return null;
+    // Báo cáo lưu theo thư mục người gửi: chưa cài đặt thì không lưu (server cũng chặn).
+    if (!config?.employee) {
+      openSettings();
+      setToast({ kind: "error", text: "Chưa cài đặt người gửi nên chưa lưu được. Cài đặt rồi lưu lại." });
+      return null;
+    }
     setSaving(true);
     try {
       const saved = await api.save(date, report.rows);
@@ -208,7 +236,12 @@ export default function App() {
     try {
       const res = await api.send(date, row.reportTime);
       setReport(res.report);
-      setToast({ kind: "ok", text: `Đã gửi: ${res.subject}` });
+      const copyErr = res.report.status[row.reportTime]?.sentCopyError;
+      setToast(
+        copyErr
+          ? { kind: "error", text: `Đã gửi: ${res.subject}, nhưng chưa lưu được vào thư mục Sent.`, details: [copyErr] }
+          : { kind: "ok", text: `Đã gửi: ${res.subject}` },
+      );
     } catch (e) {
       setToast({ kind: "error", text: e.message });
       loadReport(date).catch(() => undefined);
@@ -261,34 +294,44 @@ export default function App() {
   };
 
   /** Gửi lần lượt mọi giờ chưa gửi (đã có nội dung) của ngày đang chọn. */
-  const onSendAll = async () => {
+  /** resend = true: gửi lại tất cả giờ có nội dung, kể cả giờ đã gửi. */
+  const onSendAll = async (resend = false) => {
     if (!report) return;
-    const unsent = report.rows.filter((r) => !report.status[r.reportTime]?.sentAt);
-    const ready = unsent.filter((r) => r.jobContent.trim());
-    const empty = unsent.filter((r) => !r.jobContent.trim());
+    const isSent = (r) => !!report.status[r.reportTime]?.sentAt;
+    const candidates = resend ? report.rows : report.rows.filter((r) => !isSent(r));
+    const ready = candidates.filter((r) => r.jobContent.trim());
+    const empty = candidates.filter((r) => !r.jobContent.trim());
     if (ready.length === 0) {
-      setToast({ kind: "error", text: unsent.length ? "Các giờ chưa gửi đều chưa có Job Content." : "Đã gửi hết báo cáo của ngày này." });
+      setToast({
+        kind: "error",
+        text: candidates.length ? "Không có giờ nào có Job Content để gửi." : "Đã gửi hết báo cáo của ngày này. Dùng Gửi lại tất cả nếu cần gửi lại.",
+      });
       return;
     }
     const hours = (rows) => rows.map((r) => `${r.reportTime}H`).join(", ");
+    const again = ready.filter(isSent);
     const ask =
-      `Gửi ${ready.length} báo cáo ngày ${date}: ${hours(ready)}?\n` +
+      `${resend ? "Gửi lại" : "Gửi"} ${ready.length} báo cáo ngày ${date}: ${hours(ready)}?\n` +
       `Mỗi giờ 1 mail, kèm file Excel cộng dồn.` +
+      (again.length ? `\n\n${again.length} giờ đã gửi trước đó sẽ được gửi lại (người nhận nhận thêm 1 mail): ${hours(again)}` : "") +
       (empty.length ? `\n\nBỏ qua vì chưa có Job Content: ${hours(empty)}` : "");
     if (!window.confirm(ask)) return;
     if (dirty && !(await save())) return;
 
     setSendingAll(true);
     try {
-      const res = await api.sendAll(date);
+      const res = await api.sendAll(date, resend);
       setReport(res.report);
       const details = [
         ...(res.sent.length ? [`Đã gửi: ${res.sent.map((h) => `${h}H`).join(", ")}`] : []),
         ...res.skipped.filter((s) => s.message !== "đã gửi trước đó").map((s) => `Bỏ qua ${s.reportTime}H: ${s.message}`),
         ...(res.failed ? [`Lỗi ở ${res.failed.reportTime}H, các giờ sau chưa gửi: ${res.failed.message}`] : []),
+        ...res.sent
+          .filter((h) => res.report.status[h]?.sentCopyError)
+          .map((h) => `${h}H đã gửi nhưng chưa lưu vào Sent: ${res.report.status[h].sentCopyError}`),
       ];
       setToast({
-        kind: res.failed ? "error" : "ok",
+        kind: res.failed || res.sent.some((h) => res.report.status[h]?.sentCopyError) ? "error" : "ok",
         text: res.failed ? `Gửi được ${res.sent.length}/${ready.length} báo cáo.` : `Đã gửi ${res.sent.length} báo cáo ngày ${date}.`,
         details,
       });
@@ -361,7 +404,10 @@ export default function App() {
           <h1>Báo cáo giờ</h1>
           {config && (
             <p>
-              {config.team} / {config.employee}
+              <button type="button" className="link team-link" title="Sửa nhóm / người gửi" onClick={() => openSettings()}>
+                {config.team}
+              </button>{" "}
+              / {config.employee || "(chưa cài đặt người gửi)"}
               {config.testMode && <span className="badge-test">Chế độ thử: mail ghi ra file, không gửi thật</span>}
             </p>
           )}
@@ -418,7 +464,7 @@ export default function App() {
           >
             Xóa nội dung
           </button>
-          <button type="button" className="btn" onClick={() => setSettingsOpen(true)}>
+          <button type="button" className="btn" onClick={() => openSettings()}>
             Cài đặt mail
           </button>
           <button
@@ -426,9 +472,18 @@ export default function App() {
             className="btn"
             disabled={!report || sendingAll || !!sendingHour || sentCount === total}
             title="Gửi lần lượt mọi giờ chưa gửi của ngày này"
-            onClick={onSendAll}
+            onClick={() => onSendAll(false)}
           >
             {sendingAll ? "Đang gửi…" : "Gửi tất cả"}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={!report || sendingAll || !!sendingHour || sentCount === 0}
+            title="Gửi lại tất cả giờ có nội dung, kể cả giờ đã gửi"
+            onClick={() => onSendAll(true)}
+          >
+            Gửi lại tất cả
           </button>
           <button type="button" className="btn btn-primary" disabled={!dirty || saving} onClick={onSave}>
             {saving ? "Đang lưu…" : dirty ? "Lưu thay đổi" : "Đã lưu"}
@@ -436,10 +491,14 @@ export default function App() {
         </div>
       </section>
 
-      {config && !config.mailConfigured && (
+      {config && (!config.employee || !config.mailConfigured) && (
         <div className="toast toast-error" role="alert">
-          <p>Chưa cài đặt email gửi, mật khẩu hoặc người nhận nên chưa gửi được báo cáo.</p>
-          <button type="button" className="link" onClick={() => setSettingsOpen(true)}>
+          <p>
+            {!config.employee
+              ? "Chưa cài đặt người gửi trên trình duyệt này: báo cáo chưa được lưu và chưa gửi được."
+              : "Chưa cài đặt email gửi, mật khẩu hoặc người nhận nên chưa gửi được báo cáo."}
+          </p>
+          <button type="button" className="link" onClick={() => openSettings()}>
             Cài đặt ngay
           </button>
         </div>
@@ -458,7 +517,7 @@ export default function App() {
           <p className="recipients">
             Gửi tới {config.mailTo.join(", ") || "(chưa cấu hình)"}
             {config.mailCc.length > 0 && <>, CC {config.mailCc.join(", ")}</>}{" "}
-            <button type="button" className="link" onClick={() => setSettingsOpen(true)}>
+            <button type="button" className="link" onClick={() => openSettings()}>
               Sửa
             </button>
           </p>
@@ -493,13 +552,9 @@ export default function App() {
           report={report}
           views={views}
           now={now}
-          sendingHour={sendingHour}
-          sendingAll={sendingAll}
           onChangeRow={updateRow}
           onBulkChange={updateRows}
           onFill={fillRows}
-          onSend={onSend}
-          onDownload={onDownload}
         />
       ) : report ? (
         <ol className="timeline">
@@ -528,7 +583,13 @@ export default function App() {
         <p className="loading">Đang tải báo cáo…</p>
       )}
 
-      <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} onSaved={onSettingsSaved} />
+      <SettingsPanel
+        open={settingsOpen}
+        isNew={settingsNew}
+        onClose={() => setSettingsOpen(false)}
+        onSaved={onSettingsSaved}
+        onDeleted={onUserDeleted}
+      />
 
       <footer className="foot">
         Mỗi báo cáo gửi kèm file Excel cộng dồn từ đầu ngày đến giờ đó, đúng mẫu Hour_Report.

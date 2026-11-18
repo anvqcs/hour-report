@@ -37,7 +37,7 @@ public sealed class ReportsController : ControllerBase
         var mail = _settings.Mail;
         return Ok(new
         {
-        team = _opt.Team,
+        team = _settings.Team,
         employee = _settings.Employee,
         now = _clock.Now.ToString("yyyy-MM-ddTHH:mm:ss"),
         slots = _opt.Slots,
@@ -60,6 +60,8 @@ public sealed class ReportsController : ControllerBase
     public async Task<IActionResult> Save(string date, [FromBody] SaveReportRequest req, CancellationToken ct)
     {
         if (!TryDate(date, out var d)) return BadDate();
+        if (SettingsStore.SafeFolderName(_settings.Employee) == null)
+            return BadRequest(new { message = new NotConfiguredException().Message, code = "not_configured" });
         var saved = await _store.UpdateAsync(d, r =>
         {
             r.Rows = req.Rows; // Status giữ nguyên
@@ -117,12 +119,13 @@ public sealed class ReportsController : ControllerBase
         }
     }
 
-    /// <summary>Gửi tất cả các giờ chưa gửi (đã có nội dung) của 1 ngày.</summary>
+    /// <summary>Gửi tất cả các giờ chưa gửi (đã có nội dung) của 1 ngày; ?resend=true gửi lại cả giờ đã gửi.</summary>
     [HttpPost("reports/{date}/send-all")]
-    public async Task<IActionResult> SendAll(string date, CancellationToken ct)
+    public async Task<IActionResult> SendAll(string date, [FromQuery] bool resend, CancellationToken ct)
     {
         if (!TryDate(date, out var d)) return BadDate();
-        return Ok(await _sender.SendAllAsync(d, ct));
+        try { return Ok(await _sender.SendAllAsync(d, resend, ct)); }
+        catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
     }
 
     private static bool TryDate(string s, out DateOnly d) =>

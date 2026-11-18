@@ -1,0 +1,17 @@
+services:
+  hour-report:
+    build: .
+    image: hour-report:latest
+    container_name: hour-report
+    restart: unless-stopped
+    ports:
+      - "8080:8080"          # mở http://localhost:8080
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      # Ghi đè cấu hình appsettings.json bằng biến môi trường nếu cần, vd:
+      # HourReport__Team: DevHCM
+    volumes:
+      - hour-report-data:/app/Data   # báo cáo + cài đặt mail + khóa mã hóa: giữ lại khi cập nhật image
+
+volumes:
+  hour-report-data:

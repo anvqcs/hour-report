@@ -91,7 +91,7 @@ function cellValue(key, raw) {
   return key === "jobContent" || key === "remark" ? String(raw ?? "").trim() : v;
 }
 
-export function SheetView({ report, views, now, sendingHour, sendingAll, onChangeRow, onFill, onSend, onDownload, onBulkChange }) {
+export function SheetView({ report, views, now, onChangeRow, onFill, onBulkChange }) {
   const tableRef = useRef(null);
   const [active, setActive] = useState(null); // ô đang chọn { r, c }
   const [fill, setFill] = useState(null); // vùng đang kéo { r0, r1, c }
@@ -258,7 +258,6 @@ export function SheetView({ report, views, now, sendingHour, sendingAll, onChang
             <col key={col.key} className={col.cls} />
           ))}
           <col className="c-status" />
-          <col className="c-actions" />
         </colgroup>
         <thead>
           <tr>
@@ -268,17 +267,11 @@ export function SheetView({ report, views, now, sendingHour, sendingAll, onChang
               </th>
             ))}
             <th scope="col">Trạng thái</th>
-            <th scope="col">
-              <span className="sr-only">Thao tác</span>
-            </th>
           </tr>
         </thead>
         <tbody>
           {report.rows.map((row, r) => {
             const view = views[r] ?? { tone: "idle", text: "" };
-            const sent = !!report.status[row.reportTime]?.sentAt;
-            const hasContent = row.jobContent.trim().length > 0;
-            const busy = sendingHour === row.reportTime;
             const current = isCurrent(report.date, row, now);
             return (
               <tr key={row.reportTime} className={`tone-${view.tone}${current ? " is-now" : ""}`}>
@@ -352,25 +345,6 @@ export function SheetView({ report, views, now, sendingHour, sendingAll, onChang
                 })}
                 <td className="status" title={view.text}>
                   <span>{view.text}</span>
-                </td>
-                <td className="actions">
-                  <button
-                    type="button"
-                    className={sent ? "btn btn-sm" : "btn btn-sm btn-primary"}
-                    disabled={busy || sendingAll || !hasContent}
-                    title={hasContent ? undefined : "Điền Job Content trước khi gửi"}
-                    onClick={() => onSend(row)}
-                  >
-                    {busy ? "Đang gửi…" : sent ? "Gửi lại" : "Gửi"}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-quiet"
-                    title={`Tải file Excel ${row.reportTime}H`}
-                    onClick={() => onDownload(row.reportTime)}
-                  >
-                    Excel
-                  </button>
                 </td>
               </tr>
             );
