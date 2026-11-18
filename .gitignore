@@ -432,3 +432,6 @@ HourReport/HourReport.API/Data/
 
 # Goi deploy (image tar)
 deploy/out/
+
+# Image Docker xuất ra (quá lớn cho GitHub)
+*.tar
