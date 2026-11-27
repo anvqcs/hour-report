@@ -7,6 +7,8 @@ public sealed class HourReportOptions
     public string Employee { get; set; } = "";
     public string TimeZoneId { get; set; } = "SE Asia Standard Time";
     public string DataFolder { get; set; } = "Data";
+    /// <summary>Mẫu tên file Excel (không gồm đuôi .xlsx). Token: {Team} {Employee} {Date} (yyyyMMdd) {Hour} (09..17)</summary>
+    public string FileNameTemplate { get; set; } = "Hour Report_{Team}_{Employee}_{Date}_{Hour}H";
     public List<SlotOptions> Slots { get; set; } = new();
     public MailOptions Mail { get; set; } = new();
 }

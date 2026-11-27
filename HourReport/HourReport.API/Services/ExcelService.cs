@@ -29,8 +29,19 @@ public sealed class ExcelService
         _settings = settings;
     }
 
-    public string FileName(DateOnly date, string reportTime) =>
-        $"Hour_Report_{_settings.Team}_{_settings.Employee}_{date:yyyyMMdd}_{reportTime}H.xlsx";
+    public string FileName(DateOnly date, string reportTime)
+    {
+        // Mẫu lấy từ appsettings (HourReport:FileNameTemplate); để trống thì dùng mẫu mặc định.
+        var template = string.IsNullOrWhiteSpace(_opt.FileNameTemplate)
+            ? new HourReportOptions().FileNameTemplate
+            : _opt.FileNameTemplate.Trim();
+        return template
+            .Replace("{Team}", _settings.Team)
+            .Replace("{Employee}", _settings.Employee)
+            .Replace("{Date}", date.ToString("yyyyMMdd"))
+            .Replace("{Hour}", reportTime)
+            + ".xlsx";
+    }
 
     /// <summary>
     /// Các dòng có trong báo cáo của giờ <paramref name="reportTime"/>: báo cáo cộng dồn,
